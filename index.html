@@ -41,6 +41,7 @@ button{border:0;border-radius:8px;background:linear-gradient(135deg,#ffc16b,#e87
 <div id="overlay"><div class="panel"><div class="kicker">A WORLD THAT FORGOT US</div><h1>AFTER<br><em>THE FALL</em></h1><p>De stad is gevallen. De snelweg is van niemand meer. Ren door het puin, ontwijk de wrakken en overleef de achtervolgers.</p><div class="controls"><div><b>A / D · ← / →</b><br>Wissel van baan</div><div><b>SPACE / MUIS</b><br>Vuur</div><div><b>SHIFT</b><br>Sprint</div><div><b>TOUCH</b><br>Swipe & knoppen</div></div><button id="start">START RUN</button></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const mount=document.querySelector('#game');
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x78838a); scene.fog=new THREE.FogExp2(0x778087,.018);
@@ -51,7 +52,7 @@ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12; mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xb9cbd0,0x211c1a,1.25));
 const sun=new THREE.DirectionalLight(0xffd0a0,2.3); sun.position.set(-7,15,7); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
-const fill=new THREE.DirectionalLight(0x8db5cb,.65); fill.position.set(8,6,-10); scene.add(fill);
+const fill=new THREE.DirectionalLight(0x8db5cb,.85); fill.position.set(8,6,-10); scene.add(fill);
 
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 const asphalt=mat(0x252a2d,.98), concrete=mat(0x666764), dark=mat(0x151b20), rust=mat(0x754b36), amber=mat(0xff9a42,.4,.4), glass= new THREE.MeshStandardMaterial({color:0x263e48,metalness:.65,roughness:.22});
@@ -109,6 +110,26 @@ for(let s of [-1,1]){
 }
 player.userData.legs=legs;player.userData.arms=arms;
 
+
+// Animated character upgrade: use the animated Soldier asset when it is reachable.
+// The handcrafted runner above remains as a local fallback if the model cannot load.
+let characterMixer=null, characterModel=null, runAction=null;
+const proceduralRig=[...player.children];
+const gltfLoader=new GLTFLoader();
+gltfLoader.load('https://threejs.org/examples/models/gltf/Soldier.glb', gltf=>{
+  characterModel=gltf.scene;
+  characterModel.scale.setScalar(1.05);
+  characterModel.rotation.y=Math.PI;
+  characterModel.position.set(0,0,0);
+  characterModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  player.add(characterModel);
+  proceduralRig.forEach(o=>o.visible=false);
+  characterMixer=new THREE.AnimationMixer(characterModel);
+  const runClip=gltf.animations.find(a=>/run/i.test(a.name)) || gltf.animations[0];
+  if(runClip){runAction=characterMixer.clipAction(runClip);runAction.play();}
+  document.querySelector('#weather').textContent='MOTION-CAPTURE STYLE RUN // SECTOR 09';
+}, undefined, ()=>{ /* Keep the procedural runner if the remote model is unavailable. */ });
+
 // Weather particles
 const rainCount=1000, rainGeo=new THREE.BufferGeometry(), rainPos=new Float32Array(rainCount*3);
 for(let i=0;i<rainCount;i++){rainPos[i*3]=(Math.random()-.5)*24;rainPos[i*3+1]=Math.random()*15;rainPos[i*3+2]=-Math.random()*80}
@@ -133,13 +154,13 @@ function tone(freq,dur,type='sawtooth',gain=.08,slide=0){if(!audioCtx)return;con
 function ambient(){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=54;g.gain.value=.025;o.connect(g);g.connect(master);o.start();const beat=()=>{if(!running)return;tone(72,.24,'sine',.055);setTimeout(()=>tone(55,.3,'sine',.045),340);musicTimer=setTimeout(beat,900)};beat()}
 function shoot(){if(!running)return;shots++;tone(115,.11,'sawtooth',.16,-70);tone(48,.16,'triangle',.13,-25);const muzzle=new THREE.Vector3(0,1.85,-.9).applyMatrix4(player.matrixWorld);burst(muzzle,0xffd27a,5,1.6);const b=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshBasicMaterial({color:0xffe6a1}));b.position.copy(muzzle);scene.add(b);bullets.push({mesh:b,life:.45});}
 function moveLane(dir){if(!running)return;lane=Math.max(0,Math.min(2,lane+dir));targetX=(lane-1)*3;tone(240,.07,'sine',.035,90)}
-function hit(){health=Math.max(0,health-24);document.querySelector('#healthfill').style.width=health+'%';document.querySelector('#flash').style.opacity='.22';setTimeout(()=>document.querySelector('#flash').style.opacity='0',90);tone(80,.35,'sawtooth',.14,-50);if(health<=0)endGame()}
+function hit(){burst(new THREE.Vector3(player.position.x,.9,2.4),0xff6538,24,5);camera.position.x+=(Math.random()-.5)*.55;camera.position.y+=.12;health=Math.max(0,health-24);document.querySelector('#healthfill').style.width=health+'%';document.querySelector('#flash').style.opacity='.22';setTimeout(()=>document.querySelector('#flash').style.opacity='0',90);tone(80,.35,'sawtooth',.14,-50);if(health<=0)endGame()}
 function start(){audioStart();if(audioCtx?.state==='suspended')audioCtx.resume();document.querySelector('#overlay').style.display='none';running=true;gameOver=false;clock.getDelta();ambient();document.querySelector('#message').textContent='';}
 function endGame(){running=false;gameOver=true;document.querySelector('#message').textContent='YOU DID NOT MAKE IT';document.querySelector('#overlay').style.display='flex';document.querySelector('.kicker').textContent='END OF THE RUN';document.querySelector('h1').innerHTML='THE END<br><em>OF THE ROAD</em>';document.querySelector('.panel p').textContent=`Je haalde ${Math.floor(distance)} meter en scoorde ${score} punten. De stad heeft nog niet gewonnen.`;document.querySelector('#start').textContent='TRY AGAIN';clearTimeout(musicTimer)}
 document.querySelector('#start').addEventListener('click',()=>{if(gameOver)location.reload();else start()});
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','Shift'].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')moveLane(-1);if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')moveLane(1);if(e.key===' ')shoot();if(e.key==='Shift')sprinting=true;if(e.key==='Enter'&&!running)start()});
 addEventListener('keyup',e=>{if(e.key==='Shift')sprinting=false});
-renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0)shoot()});
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0){fireHeld=true;shoot()}}); addEventListener('pointerup',()=>fireHeld=false);
 function bindHold(id,down,up){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();down()});['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,up))}
 bindHold('left',()=>moveLane(-1),()=>{});bindHold('right',()=>moveLane(1),()=>{});bindHold('fire',()=>{fireHeld=true;shoot()},()=>fireHeld=false);bindHold('sprint',()=>sprinting=true,()=>sprinting=false);
 let touchX=null;renderer.domElement.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX},{passive:true});renderer.domElement.addEventListener('touchend',e=>{if(touchX!==null){const dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>35)moveLane(dx>0?1:-1);touchX=null}},{passive:true});
@@ -148,7 +169,7 @@ function update(dt){
  if(!running)return;
  const sprint=sprinting?1.45:1;speed=baseSpeed*sprint;distance+=speed*dt;score+=Math.floor(speed*dt*.5);
  player.position.x+=(targetX-player.position.x)*Math.min(1,dt*9);
- const t=clock.elapsedTime, cadence=9.5*(sprinting?1.25:1);
+ const t=clock.elapsedTime, cadence=9.5*(sprinting?1.25:1); if(characterMixer)characterMixer.update(dt);
  legs[0].rotation.x=Math.sin(t*cadence)*.72;legs[1].rotation.x=-Math.sin(t*cadence)*.72;
  arms[0].rotation.x=-.5+Math.sin(t*cadence+Math.PI)*.52;arms[1].rotation.x=-1.05+Math.sin(t*cadence)*.16;
  player.position.y=Math.abs(Math.sin(t*cadence))*.07;player.rotation.z=(targetX-player.position.x)*-.035;
@@ -163,7 +184,7 @@ function update(dt){
  if(fireHeld&&t-lastShot>.22){shoot();lastShot=t}
  for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.mesh.position.z-=55*dt;b.life-=dt;let removed=false;for(let j=enemies.length-1;j>=0;j--){const e=enemies[j];if(Math.abs(b.mesh.position.z-e.g.position.z)<1.2&&Math.abs(b.mesh.position.x-e.g.position.x)<.8){e.hp--;burst(e.g.position.clone().add(new THREE.Vector3(0,1.4,0)),0xff8244,12,3);if(e.hp<=0){score+=150;scene.remove(e.g);enemies.splice(j,1);tone(180,.13,'square',.07,100)}scene.remove(b.mesh);bullets.splice(i,1);removed=true;break}}if(!removed&&b.life<=0){scene.remove(b.mesh);bullets.splice(i,1)}}
  for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.mesh.position.addScaledVector(p.v,dt);p.v.y-=8*dt;p.life-=dt;p.mesh.scale.multiplyScalar(.97);p.mesh.material.opacity=Math.max(0,p.life);if(p.life<=0){scene.remove(p.mesh);particles.splice(i,1)}}
- weatherClock+=dt;if(weatherClock>22){weatherClock=0;weatherMode=(weatherMode+1)%3;const colors=[0x778087,0x37434d,0x9b7560];scene.fog.color.setHex(colors[weatherMode]);scene.background.setHex(colors[weatherMode]);document.querySelector('#weather').textContent=['ASH STORM // SECTOR 09','THUNDER FRONT // VISIBILITY LOW','DUST HAZE // SECTOR 11'][weatherMode];sun.intensity=weatherMode===1?1.1:2.3;rain.material.opacity=weatherMode===1?.8:.35}
+ weatherClock+=dt; sun.intensity=(weatherMode===1?1.1:2.3)+(weatherMode===1?Math.max(0,Math.sin(t*2.4))*.35:0); if(weatherMode===1 && Math.random()<.003){sun.intensity=4.8; tone(42,1.1,'triangle',.08,-15); setTimeout(()=>{sun.intensity=1.1},120)} if(weatherClock>22){weatherClock=0;weatherMode=(weatherMode+1)%3;const colors=[0x778087,0x37434d,0x9b7560];scene.fog.color.setHex(colors[weatherMode]);scene.background.setHex(colors[weatherMode]);document.querySelector('#weather').textContent=['ASH STORM // SECTOR 09','THUNDER FRONT // VISIBILITY LOW','DUST HAZE // SECTOR 11'][weatherMode];sun.intensity=weatherMode===1?1.1:2.3;rain.material.opacity=weatherMode===1?.8:.35}
  document.querySelector('#distance').textContent=String(Math.floor(distance)).padStart(4,'0');document.querySelector('#score').textContent=String(score).padStart(4,'0');document.querySelector('#threats').textContent=enemies.length;
 }
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera)}
