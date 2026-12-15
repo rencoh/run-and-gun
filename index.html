@@ -26,13 +26,23 @@
   .modal h1 span{color:#65e8ff}.modal p{color:#c0d5df;line-height:1.5;font-size:14px}
   button{border:0;border-radius:14px;padding:15px 25px;font-weight:900;font-size:16px;color:#03131c;background:linear-gradient(100deg,#54e3ff,#8affc5);box-shadow:0 8px 25px #42cce955;cursor:pointer}
   .small{font-size:11px!important;color:#8daab8!important;margin-top:16px}
-  #controls{position:fixed;inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none;z-index:10}
+  #controls{position:fixed;inset:auto 0 max(18px,env(safe-area-inset-bottom)) 0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:none;z-index:20}
   .cluster{display:flex;gap:10px;align-items:end;pointer-events:auto}
-  .ctrl{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;width:64px;height:64px;border-radius:50%;background:#102b3cbf;border:1px solid #b5efff88;color:white;font-size:22px;display:grid;place-items:center;backdrop-filter:blur(8px);box-shadow:0 5px 20px #0006;user-select:none}
+  .ctrl{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;pointer-events:auto;width:64px;height:64px;border-radius:50%;background:#102b3cbf;border:1px solid #b5efff88;color:white;font-size:22px;display:grid;place-items:center;backdrop-filter:blur(8px);box-shadow:0 5px 20px #0006;user-select:none}
   .ctrl.fire{width:78px;height:78px;background:linear-gradient(145deg,#ff694fdd,#c81d38dd);border-color:#ffc2a8;font-size:12px;letter-spacing:1px}
   .ctrl:active{transform:scale(.94);filter:brightness(1.3)}
   #hint{position:fixed;bottom:104px;left:0;right:0;text-align:center;color:#d9edf4a8;font-size:11px;pointer-events:none}
-  @media(min-width:800px){#controls{opacity:.75}.ctrl{width:58px;height:58px}}
+  @media(min-width:900px){
+      #controls{opacity:.48;padding:0 28px 8px}
+      .ctrl{width:58px;height:58px}
+      #hint{bottom:22px;font-size:13px}
+      .modal{max-width:520px}
+    }
+    @media(max-width:600px){
+      .panel{padding:7px 9px}.value{font-size:18px}
+      #healthWrap{width:88px}
+      #hint{bottom:100px;font-size:10px}
+    }
 </style>
 </head>
 <body>
@@ -46,7 +56,7 @@
 </div>
 <div id="crosshair"></div>
 <div id="message"></div>
-<div id="hint">Veeg links/rechts om te sturen · tik VUUR om te schieten · houd SPRINT ingedrukt</div>
+<div id="hint">Mac/PC: A/D of ←/→ = baan wisselen · spatie of muisklik = vuur · Shift = sprint<br>iPhone/iPad: gebruik de knoppen of veeg links/rechts</div>
 <div id="controls">
  <div class="cluster">
   <div class="ctrl" id="left">◀</div><div class="ctrl" id="right">▶</div>
@@ -60,7 +70,7 @@
  <h1>RUN <span>&</span> GUN</h1>
  <p>De race is ontspoord. Ren door een spectaculair bergparcours, ontwijk obstakels en schakel de rivaliserende racers uit in deze overdreven arcade-actiegame.</p>
  <button id="start">START DE RACE</button>
- <p class="small">Mobiel: gebruik de knoppen. Desktop: A/D of pijltjes, spatie om te vuren, Shift om te sprinten.<br>3D-graphics laden via Three.js.</p>
+ <p class="small">Mac/PC: A/D of pijltjes om van baan te wisselen, spatie of linkermuisknop om te vuren, Shift om te sprinten. iPhone/iPad: gebruik de knoppen of veeg.<br>3D-graphics laden via Three.js.</p>
  </div></div>
 <script>
 /* Startknop werkt ook als de externe 3D-engine nog aan het laden is. */
@@ -71,14 +81,9 @@ document.getElementById('start').addEventListener('click', function () {
   window.dispatchEvent(new Event('run-gun-start'));
 });
 </script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-<script>
-if (!window.THREE) {
-  document.getElementById('overlay').style.display = 'flex';
-  document.querySelector('#overlay .modal p').textContent =
-    'De 3D-engine kon niet worden geladen. Open dit bestand met internetverbinding in Safari.';
-  document.getElementById('start').disabled = true;
-}
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+window.__runGunEngineLoaded = true;
 
 const mount=document.getElementById('game');
 const scene=new THREE.Scene();
@@ -139,7 +144,7 @@ const rivals=[], shots=[], particles=[];
 function spawnRival(z){
  let lane=[-3,0,3][Math.floor(Math.random()*3)];
  const r=makeRunner([0xc94b32,0xd4a52f,0x623cb0,0x2d8a57][Math.floor(Math.random()*4)]);
- r.position.set(lane,0,z);r.userData={lane,alive:true,speed:Math.random()*.045+.06,phase:Math.random()*6};scene.add(r);rivals.push(r);
+ r.position.set(lane,0,z);r.userData.lane=lane;r.userData.alive=true;r.userData.speed=Math.random()*.045+.06;r.userData.phase=Math.random()*6;scene.add(r);rivals.push(r);
 }
 for(let i=0;i<7;i++)spawnRival(-22-i*24);
 function burst(pos,color=0x8ff7ff){
@@ -147,41 +152,72 @@ function burst(pos,color=0x8ff7ff){
 }
 const input={left:false,right:false,fire:false,sprint:false};let running=false,gameOver=false,lane=0,dist=0,score=0,health=100,fireCd=0,elapsed=0,sprintEnergy=100;
 const $=id=>document.getElementById(id);
-function bindHold(id,key){
+function bindLaneButton(id,direction){
+ const el=$(id);
+ const change=e=>{
+  e.preventDefault();
+  lane=Math.max(-1,Math.min(1,lane+direction));
+ };
+ el.addEventListener('pointerdown',change,{passive:false});
+}
+function bindHoldButton(id,key){
  const el=$(id);
  const down=e=>{e.preventDefault();input[key]=true;};
  const up=e=>{if(e)e.preventDefault();input[key]=false;};
  el.addEventListener('pointerdown',down,{passive:false});
- ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>el.addEventListener(ev,up));
- el.addEventListener('contextmenu',e=>e.preventDefault());
+ ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,up));
 }
-function bindDirection(id,direction){
- const el=$(id);
- const move=e=>{e.preventDefault();lane=Math.max(-1,Math.min(1,lane+direction));};
- el.addEventListener('pointerdown',move,{passive:false});
- el.addEventListener('contextmenu',e=>e.preventDefault());
-}
-bindDirection('left',-1);
-bindDirection('right',1);
-bindHold('fire','fire');
-bindHold('sprint','sprint');
-document.addEventListener('visibilitychange',()=>{if(document.hidden){input.left=input.right=input.fire=input.sprint=false;}});
+bindLaneButton('left',-1);
+bindLaneButton('right',1);
+bindHoldButton('fire','fire');
+bindHoldButton('sprint','sprint');
 
-const heldKeys={};
+const heldKeys=Object.create(null);
 addEventListener('keydown',e=>{
- if((e.code==='ArrowLeft'||e.code==='KeyA')&&!heldKeys[e.code]){lane=Math.max(-1,lane-1);heldKeys[e.code]=true;}
- if((e.code==='ArrowRight'||e.code==='KeyD')&&!heldKeys[e.code]){lane=Math.min(1,lane+1);heldKeys[e.code]=true;}
- if(e.code==='Space')input.fire=true;
- if(e.code==='ShiftLeft'||e.code==='ShiftRight')input.sprint=true;
+ const code=e.code;
+ if((code==='ArrowLeft'||code==='KeyA')&&!heldKeys[code]){
+  lane=Math.max(-1,lane-1);heldKeys[code]=true;e.preventDefault();
+ }
+ if((code==='ArrowRight'||code==='KeyD')&&!heldKeys[code]){
+  lane=Math.min(1,lane+1);heldKeys[code]=true;e.preventDefault();
+ }
+ if(code==='Space'){input.fire=true;e.preventDefault();}
+ if(code==='ShiftLeft'||code==='ShiftRight'){input.sprint=true;e.preventDefault();}
+ if(code==='Enter' && $('overlay').style.display!=='none'){$('start').click();e.preventDefault();}
 });
 addEventListener('keyup',e=>{
  heldKeys[e.code]=false;
  if(e.code==='Space')input.fire=false;
  if(e.code==='ShiftLeft'||e.code==='ShiftRight')input.sprint=false;
 });
-let touchX=null;renderer.domElement.addEventListener('pointerdown',e=>{touchX=e.clientX});renderer.domElement.addEventListener('pointerup',e=>{if(touchX!==null){let dx=e.clientX-touchX;if(Math.abs(dx)>35)lane=Math.max(-1,Math.min(1,lane+(dx>0?1:-1)));touchX=null}});
+addEventListener('blur',()=>{
+ input.fire=false;input.sprint=false;
+ Object.keys(heldKeys).forEach(k=>heldKeys[k]=false);
+});
+
+// Mouse: hold the left mouse button to fire.
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='mouse' && e.button===0){input.fire=true;e.preventDefault();}
+});
+addEventListener('pointerup',e=>{
+ if(e.pointerType==='mouse' && e.button===0)input.fire=false;
+});
+
+// Touch swipe steering on the canvas.
+let touchX=null;
+renderer.domElement.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch')touchX=e.clientX;
+});
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(e.pointerType==='touch'&&touchX!==null){
+  const dx=e.clientX-touchX;
+  if(Math.abs(dx)>35)lane=Math.max(-1,Math.min(1,lane+(dx>0?1:-1)));
+  touchX=null;
+ }
+});
+renderer.domElement.addEventListener('pointercancel',()=>{touchX=null;});
 running = !!window.__runGunStarted;
-window.addEventListener('run-gun-start',()=>{running=true;gameOver=false;});
+window.addEventListener('run-gun-start',()=>{running=true;gameOver=false;health=100;dist=0;score=0;sprintEnergy=100;lane=0;player.position.set(0,0,2);$('distance').textContent='0';$('score').textContent='0';$('health').style.width='100%';});
 function endGame(){running=false;gameOver=true;$('overlay').style.display='flex';$('overlay').querySelector('h1').innerHTML='RACE <span>OVER</span>';$('overlay').querySelector('p').innerHTML=`Je liep ${Math.floor(dist)} meter en schakelde ${score} rivalen uit.<br>Probeer je record te verbreken.`;$('start').textContent='OPNIEUW SPELEN';}
 function shoot(){
  if(fireCd>0)return;fireCd=.23;
