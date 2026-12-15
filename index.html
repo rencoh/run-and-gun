@@ -279,16 +279,43 @@ function spawnObstacle(z){const lane=[-3,0,3][Math.floor(Math.random()*3)],type=
 for(let i=0;i<6;i++)spawnEnemy(-35-i*35);for(let i=0;i<7;i++)spawnObstacle(-22-i*31);
 
 let running=false,gameOver=false,lane=1,targetX=0,speed=18,baseSpeed=18,distance=0,score=0,health=100,shots=0,spawnTimer=0,fireHeld=false,sprinting=false,weatherClock=0,weatherMode=0;
-const clock=new THREE.Clock();let audioCtx=null,master=null,musicTimer=null;
-function audioStart(){if(audioCtx)return;try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=.22;master.connect(audioCtx.destination);ambient();}catch(e){}}
-function tone(freq,dur,type='sawtooth',gain=.08,slide=0){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,freq+slide),audioCtx.currentTime+dur);g.gain.setValueAtTime(gain,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g);g.connect(master);o.start();o.stop(audioCtx.currentTime+dur)}
-function ambient(){if(!audioCtx)return;const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=54;g.gain.value=.025;o.connect(g);g.connect(master);o.start();const beat=()=>{if(!running)return;tone(72,.24,'sine',.055);setTimeout(()=>tone(55,.3,'sine',.045),340);musicTimer=setTimeout(beat,900)};beat()}
+const clock=new THREE.Clock();let audioCtx=null,master=null,musicTimer=null,ambientStarted=false;
+async function audioStart(){
+ try{
+  if(!audioCtx){
+   const AC=window.AudioContext||window.webkitAudioContext;
+   if(!AC)return;
+   audioCtx=new AC();
+   master=audioCtx.createGain();
+   master.gain.value=.3;
+   master.connect(audioCtx.destination);
+  }
+  if(audioCtx.state!=='running')await audioCtx.resume();
+  if(audioCtx.state==='running'&&!ambientStarted){ambientStarted=true;ambient();}
+ }catch(e){console.warn('Audio kon niet worden gestart:',e);}
+}
+function tone(freq,dur,type='sawtooth',gain=.08,slide=0){
+ if(!audioCtx||audioCtx.state!=='running'||!master)return;
+ const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type=type;o.frequency.setValueAtTime(freq,audioCtx.currentTime);
+ if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,freq+slide),audioCtx.currentTime+dur);
+ g.gain.setValueAtTime(gain,audioCtx.currentTime);
+ g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+ o.connect(g);g.connect(master);o.start();o.stop(audioCtx.currentTime+dur);
+}
+function ambient(){
+ if(!audioCtx||audioCtx.state!=='running')return;
+ const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type='triangle';o.frequency.value=54;g.gain.value=.025;o.connect(g);g.connect(master);o.start();
+ const beat=()=>{if(!running||audioCtx.state!=='running')return;tone(72,.24,'sine',.055);setTimeout(()=>tone(55,.3,'sine',.045),340);musicTimer=setTimeout(beat,900)};
+ if(running)beat();
+}
 function shoot(){if(!running)return;shots++;tone(115,.11,'sawtooth',.16,-70);tone(48,.16,'triangle',.13,-25);const muzzle=new THREE.Vector3(0,1.85,-.9).applyMatrix4(player.matrixWorld);burst(muzzle,0xffd27a,5,1.6);const b=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshBasicMaterial({color:0xffe6a1}));b.position.copy(muzzle);scene.add(b);bullets.push({mesh:b,life:.45});}
 function moveLane(dir){if(!running)return;lane=Math.max(0,Math.min(2,lane+dir));targetX=(lane-1)*3;tone(240,.07,'sine',.035,90)}
 function hit(){burst(new THREE.Vector3(player.position.x,.9,2.4),0xff6538,24,5);camera.position.x+=(Math.random()-.5)*.55;camera.position.y+=.12;health=Math.max(0,health-24);document.querySelector('#healthfill').style.width=health+'%';document.querySelector('#flash').style.opacity='.22';setTimeout(()=>document.querySelector('#flash').style.opacity='0',90);tone(80,.35,'sawtooth',.14,-50);if(health<=0)endGame()}
-function start(){audioStart();if(audioCtx?.state==='suspended')audioCtx.resume();document.querySelector('#overlay').style.display='none';running=true;gameOver=false;clock.getDelta();ambient();document.querySelector('#message').textContent='';}
+function start(){audioStart();document.querySelector('#overlay').style.display='none';running=true;gameOver=false;clock.getDelta();document.querySelector('#message').textContent='';if(audioCtx?.state==='running'&&!ambientStarted){ambientStarted=true;ambient();}}
 function endGame(){running=false;gameOver=true;document.querySelector('#message').textContent='YOU DID NOT MAKE IT';document.querySelector('#overlay').style.display='flex';document.querySelector('.kicker').textContent='END OF THE RUN';document.querySelector('h1').innerHTML='THE END<br><em>OF THE ROAD</em>';document.querySelector('.panel p').textContent=`Je haalde ${Math.floor(distance)} meter en scoorde ${score} punten. De stad heeft nog niet gewonnen.`;document.querySelector('#start').textContent='TRY AGAIN';clearTimeout(musicTimer)}
-document.querySelector('#start').addEventListener('click',()=>{if(!window.__runGunReady){document.querySelector('#status').textContent='WERELD WORDT GELADEN…';return}if(gameOver)location.reload();else start()});
+document.addEventListener('pointerdown',()=>{audioStart();},{once:true,passive:true});\ndocument.addEventListener('touchstart',()=>{audioStart();},{once:true,passive:true});\ndocument.addEventListener('visibilitychange',()=>{if(!document.hidden&&audioCtx?.state==='suspended')audioStart();});\ndocument.querySelector('#start').addEventListener('click',()=>{if(!window.__runGunReady){document.querySelector('#status').textContent='WERELD WORDT GELADEN…';return}if(gameOver)location.reload();else start()});
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' ','Shift'].includes(e.key))e.preventDefault();if(e.repeat)return;if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')moveLane(-1);if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')moveLane(1);if(e.key===' ')shoot();if(e.key==='Shift')sprinting=true;if(e.key==='Enter'&&!running)start()});
 addEventListener('keyup',e=>{if(e.key==='Shift')sprinting=false});
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0){fireHeld=true;shoot()}}); addEventListener('pointerup',()=>fireHeld=false);
