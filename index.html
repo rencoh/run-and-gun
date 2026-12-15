@@ -125,6 +125,7 @@ function pbrMaps(kind,repeatX,repeatY){
 const asphaltPBR=pbrMaps('asphalt',2,35), concretePBR=pbrMaps('concrete',2,3), brickPBR=pbrMaps('brick',3,5), fabricPBR=pbrMaps('fabric',2,2), rustPBR=pbrMaps('rust',2,2);
 
 const asphalt=mat(0x252a2d,.98), concrete=mat(0x666764), dark=mat(0x151b20), rust=mat(0x754b36), amber=mat(0xff9a42,.4,.4), glass= new THREE.MeshStandardMaterial({color:0x263e48,metalness:.65,roughness:.22});
+const gearEdge=mat(0x69716c,.72,.18);
 asphalt.map=roadTex;Object.assign(asphalt,asphaltPBR);asphalt.displacementScale=.035;asphalt.normalScale.set(.8,.8);
 concrete.map=concreteTex;Object.assign(concrete,concretePBR);concrete.displacementScale=.055;concrete.normalScale.set(.9,.9);
 rust.map=rustTex;Object.assign(rust,rustPBR);rust.displacementScale=.045;rust.normalScale.set(1,1);
