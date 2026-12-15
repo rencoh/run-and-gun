@@ -54,20 +54,107 @@ scene.add(new THREE.HemisphereLight(0xb9cbd0,0x211c1a,1.25));
 const sun=new THREE.DirectionalLight(0xffd0a0,2.3); sun.position.set(-7,15,7); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
 const fill=new THREE.DirectionalLight(0x8db5cb,.85); fill.position.set(8,6,-10); scene.add(fill);
 
+
 const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+// Procedural surface maps: generated locally in the browser, no extra texture downloads.
+function makeSurface(kind, base, detail, repeatX=2, repeatY=2){
+ const c=document.createElement('canvas');c.width=512;c.height=512;const g=c.getContext('2d');
+ g.fillStyle=base;g.fillRect(0,0,512,512);
+ if(kind==='asphalt'){
+   for(let i=0;i<17000;i++){const x=Math.random()*512,y=Math.random()*512,r=Math.random()*1.8;g.fillStyle=Math.random()>.5?'rgba(220,210,190,.10)':'rgba(0,0,0,.20)';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+   for(let i=0;i<38;i++){g.strokeStyle='rgba(8,10,12,.38)';g.lineWidth=1+Math.random()*2;g.beginPath();let x=Math.random()*512,y=Math.random()*512;g.moveTo(x,y);for(let j=0;j<5;j++){x+=(Math.random()-.5)*35;y+=(Math.random()-.5)*35;g.lineTo(x,y)}g.stroke()}
+ }else if(kind==='concrete'){
+   for(let i=0;i<9000;i++){g.fillStyle=Math.random()>.5?'rgba(235,226,205,.10)':'rgba(0,0,0,.18)';g.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*5,1+Math.random()*3)}
+   for(let i=0;i<16;i++){g.strokeStyle='rgba(20,20,18,.28)';g.lineWidth=1+Math.random()*2;g.beginPath();let x=Math.random()*512,y=Math.random()*512;g.moveTo(x,y);g.lineTo(x+(Math.random()-.5)*80,y+30+Math.random()*90);g.stroke()}
+ }else if(kind==='brick'){
+   for(let y=0;y<512;y+=34){const off=(Math.floor(y/34)%2)*38;for(let x=-40;x<560;x+=76){g.fillStyle='rgba(10,8,7,.28)';g.fillRect(x+off,y,72,30);g.fillStyle='rgba(205,180,150,.08)';g.fillRect(x+off+2,y+2,68,25)}}
+   for(let i=0;i<5000;i++){g.fillStyle=Math.random()>.5?'rgba(0,0,0,.12)':'rgba(255,220,180,.06)';g.fillRect(Math.random()*512,Math.random()*512,2,2)}
+ }else if(kind==='rust'){
+   for(let i=0;i<3000;i++){g.fillStyle=Math.random()>.45?'rgba(225,126,56,.22)':'rgba(20,15,12,.24)';g.beginPath();g.arc(Math.random()*512,Math.random()*512,1+Math.random()*10,0,Math.PI*2);g.fill()}
+   for(let i=0;i<28;i++){g.strokeStyle='rgba(15,13,12,.28)';g.lineWidth=1+Math.random()*3;g.beginPath();g.moveTo(Math.random()*512,Math.random()*512);g.lineTo(Math.random()*512,Math.random()*512);g.stroke()}
+ }else if(kind==='fabric'){
+   for(let y=0;y<512;y+=3){g.strokeStyle='rgba(230,230,220,.045)';g.beginPath();g.moveTo(0,y);g.lineTo(512,y);g.stroke()}
+   for(let x=0;x<512;x+=4){g.strokeStyle='rgba(0,0,0,.07)';g.beginPath();g.moveTo(x,0);g.lineTo(x,512);g.stroke()}
+   for(let i=0;i<1800;i++){g.fillStyle='rgba(0,0,0,.12)';g.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,1+Math.random()*3)}
+ }
+ const tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(repeatX,repeatY);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();return tex;
+}
+const roadTex=makeSurface('asphalt','#292d2e',null,2,35);
+const concreteTex=makeSurface('concrete','#66645e',null,2,3);
+const brickTex=makeSurface('brick','#494541',null,3,5);
+const rustTex=makeSurface('rust','#654633',null,2,2);
+
+const fabricTex=makeSurface('fabric','#38434a',null,2,2);
+// Derive true grayscale roughness/displacement and tangent-space normal maps from
+// deterministic height fields. These are separate GPU texture maps, not just color tint.
+function makeHeightField(kind){
+ const c=document.createElement('canvas');c.width=512;c.height=512;const g=c.getContext('2d');
+ g.fillStyle='rgb(128,128,128)';g.fillRect(0,0,512,512);
+ if(kind==='asphalt'){
+   for(let i=0;i<22000;i++){const v=70+Math.random()*125;g.fillStyle=`rgb(${v|0},${v|0},${v|0})`;g.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2)}
+   for(let i=0;i<45;i++){g.strokeStyle='rgb(35,35,35)';g.lineWidth=1+Math.random()*2;g.beginPath();let x=Math.random()*512,y=Math.random()*512;g.moveTo(x,y);for(let j=0;j<5;j++){x+=(Math.random()-.5)*36;y+=(Math.random()-.5)*36;g.lineTo(x,y)}g.stroke()}
+ } else if(kind==='brick'){
+   for(let y=0;y<512;y+=34){const off=(Math.floor(y/34)%2)*38;for(let x=-40;x<560;x+=76){g.fillStyle='rgb(55,55,55)';g.fillRect(x+off,y,72,30);g.fillStyle='rgb(178,178,178)';g.fillRect(x+off+2,y+2,68,25)}}
+   for(let i=0;i<3500;i++){const v=80+Math.random()*100;g.fillStyle=`rgb(${v|0},${v|0},${v|0})`;g.fillRect(Math.random()*512,Math.random()*512,2,2)}
+ } else {
+   for(let i=0;i<14000;i++){const v=70+Math.random()*145;g.fillStyle=`rgb(${v|0},${v|0},${v|0})`;g.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,1+Math.random()*3)}
+   for(let y=0;y<512;y+=5){g.strokeStyle='rgba(40,40,40,.35)';g.beginPath();g.moveTo(0,y);g.lineTo(512,y);g.stroke()}
+ }
+ return g.getImageData(0,0,512,512);
+}
+function pbrMaps(kind,repeatX,repeatY){
+ const h=makeHeightField(kind),w=512,H=512,rough=document.createElement('canvas'),disp=document.createElement('canvas'),norm=document.createElement('canvas');
+ rough.width=disp.width=norm.width=w;rough.height=disp.height=norm.height=H;
+ const rc=rough.getContext('2d'),dc=disp.getContext('2d'),nc=norm.getContext('2d');
+ const ri=rc.createImageData(w,H),di=dc.createImageData(w,H),ni=nc.createImageData(w,H);
+ const pix=h.data;
+ for(let y=0;y<H;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4, l=pix[i];
+  const left=pix[(y*w+Math.max(0,x-1))*4],right=pix[(y*w+Math.min(w-1,x+1))*4];
+  const up=pix[(Math.max(0,y-1)*w+x)*4],down=pix[(Math.min(H-1,y+1)*w+x)*4];
+  const dx=(left-right)/255*3.2,dy=(up-down)/255*3.2;
+  let nx=-dx,ny=-dy,nz=1,len=Math.hypot(nx,ny,nz);nx/=len;ny/=len;nz/=len;
+  ri[i]=ri[i+1]=ri[i+2]=Math.max(35,Math.min(255,235-(l-128)*.42));ri[i+3]=255;
+  di[i]=di[i+1]=di[i+2]=l;di[i+3]=255;
+  ni[i]=(nx*.5+.5)*255;ni[i+1]=(ny*.5+.5)*255;ni[i+2]=(nz*.5+.5)*255;ni[i+3]=255;
+ }
+ rc.putImageData(ri,0,0);dc.putImageData(di,0,0);nc.putImageData(ni,0,0);
+ const tex=(canvas,color=false)=>{const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.anisotropy=renderer.capabilities.getMaxAnisotropy();if(color)t.colorSpace=THREE.SRGBColorSpace;return t};
+ return {roughnessMap:tex(rough),displacementMap:tex(disp),normalMap:tex(norm)};
+}
+const asphaltPBR=pbrMaps('asphalt',2,35), concretePBR=pbrMaps('concrete',2,3), brickPBR=pbrMaps('brick',3,5), fabricPBR=pbrMaps('fabric',2,2), rustPBR=pbrMaps('rust',2,2);
+
 const asphalt=mat(0x252a2d,.98), concrete=mat(0x666764), dark=mat(0x151b20), rust=mat(0x754b36), amber=mat(0xff9a42,.4,.4), glass= new THREE.MeshStandardMaterial({color:0x263e48,metalness:.65,roughness:.22});
+asphalt.map=roadTex;Object.assign(asphalt,asphaltPBR);asphalt.displacementScale=.035;asphalt.normalScale.set(.8,.8);
+concrete.map=concreteTex;Object.assign(concrete,concretePBR);concrete.displacementScale=.055;concrete.normalScale.set(.9,.9);
+rust.map=rustTex;Object.assign(rust,rustPBR);rust.displacementScale=.045;rust.normalScale.set(1,1);
+const buildingMat=mat(0x77736a,.95);buildingMat.map=brickTex;Object.assign(buildingMat,brickPBR);buildingMat.displacementScale=.075;buildingMat.normalScale.set(1.1,1.1);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(18,260),asphalt); ground.rotation.x=-Math.PI/2; ground.position.set(0,-.08,-100); ground.receiveShadow=true; scene.add(ground);
 const roadLines=[];
 for(let z=8;z>-250;z-=8) for(const x of [-1.5,1.5]){const m=new THREE.Mesh(new THREE.BoxGeometry(.09,.018,3.2),mat(0xaaa79a));m.position.set(x,.012,z);scene.add(m);roadLines.push(m)}
 for(const x of [-5.1,5.1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.22,.7,260),concrete);rail.position.set(x,.32,-100);scene.add(rail)}
-// Ruined skyline, debris, lamp posts and wrecks
+
+// Painted lane wear, oil stains and fractured concrete details.
 const world=[];
+const stainMat=new THREE.MeshBasicMaterial({color:0x111719,transparent:true,opacity:.32,depthWrite:false});
+for(let i=0;i<34;i++){const stain=new THREE.Mesh(new THREE.CircleGeometry(.25+Math.random()*.75,12),stainMat);stain.rotation.x=-Math.PI/2;stain.scale.y=.35;stain.position.set((Math.random()-.5)*8,.018,-Math.random()*240);scene.add(stain);world.push(stain)}
+
+// Ruined skyline, debris, lamp posts and wrecks
 function box(w,h,d,material,x,y,z,rot=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.rotation.y=rot;o.castShadow=true;o.receiveShadow=true;scene.add(o);world.push(o);return o}
 for(let side of [-1,1]){
  for(let i=0;i<18;i++){
   const z=-i*13-8, x=side*(8+Math.random()*8), h=7+Math.random()*25, w=5+Math.random()*7;
-  const b=box(w,h,5+Math.random()*7,mat([0x343b3e,0x4b4d49,0x5b5047][i%3]),x,h/2-1,z, (Math.random()-.5)*.12);
-  for(let j=0;j<Math.floor(h/2);j++){const win=box(.7,.12,.08,mat(Math.random()>.7?0x9a633d:0x202c31,.3),x-w*.25+(j%3)*.8,1+j*1.6,z-2.56);win.castShadow=false}
+  const b=box(w,h,5+Math.random()*7,buildingMat,x,h/2-1,z, (Math.random()-.5)*.12);
+  for(let j=0;j<Math.floor(h/2);j++){
+   const wx=x-w*.25+(j%3)*.8, wy=1+j*1.6;
+   const win=box(.78,.92,.11,glass,wx,wy,z-(5+0)/2-.035);win.castShadow=false;
+   box(.94,.10,.18,concrete,wx,wy-.52,z-2.58);
+   box(.10,1.05,.14,dark,wx-.46,wy,z-2.59);box(.10,1.05,.14,dark,wx+.46,wy,z-2.59);
+   if(Math.random()>.58)box(1.2,.12,.5,concrete,wx,wy+.68,z-2.35,(Math.random()-.5)*.2);
+  }
+  // Jagged roofline and exposed concrete support ribs.
+  for(let k=0;k<3;k++)box(.18,h*.72,.2,concrete,x-w*.38+k*w*.35,h*.38-1,z-2.75,(Math.random()-.5)*.08);
+  if(Math.random()>.45)box(w*.65,.22,1.2,concrete,x,h*.82,z-2.3,(Math.random()-.5)*.2);
  }
  for(let i=0;i<12;i++){
   const z=-i*18-6, x=side*(6+Math.random()*2);
@@ -75,11 +162,39 @@ for(let side of [-1,1]){
   const lamp= new THREE.PointLight(0xff9d55,1.4,8);lamp.position.set(x,2.7,z);scene.add(lamp);
  }
 }
+
+// High-detail rubble clusters: broken slabs, exposed rebar and twisted metal.
+const rebarMat=mat(0x493f35,.65,.72);
+for(let i=0;i<44;i++){
+ const side=Math.random()>.5?1:-1,z=-Math.random()*235-5,x=side*(5.6+Math.random()*2.2);
+ const slab=new THREE.Mesh(new THREE.BoxGeometry(.45+Math.random()*1.5,.12+Math.random()*.18,.6+Math.random()*1.5),concrete);
+ slab.position.set(x,.12,z);slab.rotation.set((Math.random()-.5)*.3,Math.random()*3,(Math.random()-.5)*.4);slab.castShadow=true;slab.receiveShadow=true;scene.add(slab);world.push(slab);
+ if(Math.random()>.45){const rod=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.9+Math.random()*.8,6),rebarMat);rod.rotation.z=Math.PI/2+(Math.random()-.5)*.5;rod.rotation.y=Math.random();rod.position.set(x,.3,z);scene.add(rod);world.push(rod)}
+}
+
 // Broken vehicle props
 function car(x,z,color=0x5a5550){
- const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,.65,4.1),mat(color,.7,.25));body.position.y=.75;body.castShadow=true;g.add(body);
- const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.8,1.9),glass);cabin.position.set(0,1.42,-.15);g.add(cabin);
- for(const wx of [-1,1])for(const wz of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,12),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.42,wz);g.add(wheel)}
+ const g=new THREE.Group(),paint=mat(color,.62,.38);paint.map=rustTex;Object.assign(paint,rustPBR);paint.displacementScale=.018;
+ const body=new THREE.Mesh(new THREE.BoxGeometry(2.12,.62,4.05),paint);body.position.y=.78;body.castShadow=true;body.receiveShadow=true;g.add(body);
+ const hood=new THREE.Mesh(new THREE.BoxGeometry(2.02,.16,1.12),paint);hood.position.set(0,1.12,-1.35);g.add(hood);
+ const trunk=new THREE.Mesh(new THREE.BoxGeometry(2.02,.18,.82),paint);trunk.position.set(0,1.08,1.55);g.add(trunk);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.66,.78,1.88),glass);cabin.position.set(0,1.43,-.1);g.add(cabin);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(1.7,.12,1.8),paint);roof.position.set(0,1.84,-.12);g.add(roof);
+ const bumperMat=mat(0x292c2d,.72,.6);
+ for(const zz of [-2.04,2.04]){const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.18,.18,.16),bumperMat);bumper.position.set(0,.58,zz);g.add(bumper)}
+ const lampMat=new THREE.MeshStandardMaterial({color:0xffbd76,emissive:0x6a2d0b,emissiveIntensity:.35});
+ for(const xx of [-.72,.72]){const lamp=new THREE.Mesh(new THREE.BoxGeometry(.36,.18,.08),lampMat);lamp.position.set(xx,.95,-2.08);g.add(lamp)}
+ for(const wx of [-1,1])for(const wz of [-1.32,1.32]){
+   const wheelGroup=new THREE.Group();wheelGroup.position.set(wx,.43,wz);wheelGroup.rotation.z=Math.PI/2;g.add(wheelGroup);
+   const tire=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.25,16),dark);wheelGroup.add(tire);
+   const rim=new THREE.Mesh(new THREE.CylinderGeometry(.20,.20,.265,12),mat(0x85847e,.35,.8));wheelGroup.add(rim);
+   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.28,10),dark);wheelGroup.add(hub);
+ }
+ // Broken side mirror and jagged windshield crack details.
+ const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.12,.25),dark);mirror.position.set(-1.12,1.43,-.65);g.add(mirror);
+ const crackMat=new THREE.LineBasicMaterial({color:0x9bb0b4,transparent:true,opacity:.65});
+ const crackPts=[new THREE.Vector3(-.72,1.8,-1.06),new THREE.Vector3(-.25,1.58,-1.06),new THREE.Vector3(.05,1.82,-1.06),new THREE.Vector3(.48,1.5,-1.06)];
+ const crack=new THREE.Line(new THREE.BufferGeometry().setFromPoints(crackPts),crackMat);g.add(crack);
  g.position.set(x,0,z);g.rotation.y=(Math.random()-.5)*.18;scene.add(g);return g;
 }
 car(-3.7,-28,0x514b44);car(3.8,-73,0x494e4e);car(-3.8,-123,0x6a4938);car(3.6,-168,0x343b3e);
@@ -87,7 +202,7 @@ for(let i=0;i<70;i++){const x=(Math.random()-.5)*10,z=-Math.random()*240;const d
 
 // Player rig with articulated limbs
 const player=new THREE.Group();scene.add(player);player.position.set(0,0,3);
-const skin=mat(0x9b806b), outfit=mat(0x29343a), jacket=mat(0x465057), pants=mat(0x20272c), boot=mat(0x171b1d), pack=mat(0x5a4030);
+const skin=mat(0x9b806b), outfit=mat(0x29343a), jacket=mat(0x465057), pants=mat(0x20272c), boot=mat(0x171b1d), pack=mat(0x5a4030);jacket.map=fabricTex;Object.assign(jacket,fabricPBR);jacket.displacementScale=.012;jacket.normalScale.set(.45,.45);pants.map=fabricTex;Object.assign(pants,fabricPBR);pants.displacementScale=.008;pants.normalScale.set(.35,.35);
 function limb(parent,top,bottom,len,radius,material){const pivot=new THREE.Group();pivot.position.copy(top);parent.add(pivot);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(bottom,radius,len,10),material);mesh.position.y=-len/2;mesh.castShadow=true;pivot.add(mesh);return pivot}
 const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.72,5,10),jacket);torso.position.y=1.62;torso.castShadow=true;player.add(torso);
 const chest=new THREE.Mesh(new THREE.BoxGeometry(.58,.4,.17),outfit);chest.position.set(0,1.7,-.31);player.add(chest);
