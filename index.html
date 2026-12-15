@@ -55,7 +55,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const mount=document.querySelector('#game');
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0x78838a); scene.fog=new THREE.FogExp2(0x778087,.018);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x78838a); scene.fog=new THREE.FogExp2(0x778087,.014);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,260); camera.position.set(0,4.1,9.5);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
@@ -246,7 +246,7 @@ const gltfLoader=new GLTFLoader();
 gltfLoader.load('https://threejs.org/examples/models/gltf/Soldier.glb', gltf=>{
   characterModel=gltf.scene;
   characterModel.scale.setScalar(1.05);
-  characterModel.rotation.y=Math.PI;
+  characterModel.rotation.y=0;
   characterModel.position.set(0,0,0);
   characterModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
   player.add(characterModel);
