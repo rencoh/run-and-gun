@@ -65,7 +65,7 @@ scene.add(new THREE.HemisphereLight(0xb9cbd0,0x211c1a,1.25));
 const sun=new THREE.DirectionalLight(0xffd0a0,2.3); sun.position.set(-7,15,7); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
 const fill=new THREE.DirectionalLight(0x8db5cb,.85); fill.position.set(8,6,-10); scene.add(fill);
 const runnerKey=new THREE.SpotLight(0xffd5a3,3.2,18,Math.PI/5,.55,1.2);
-runnerKey.position.set(-2.2,5.5,5.2);runnerKey.target=player;scene.add(runnerKey);scene.add(runnerKey.target);
+runnerKey.position.set(-2.2,5.5,5.2);scene.add(runnerKey);
 const runnerRim=new THREE.PointLight(0x9bc9d5,1.5,8);runnerRim.position.set(1.4,2.5,3.8);scene.add(runnerRim);
 
 
@@ -217,7 +217,7 @@ car(-3.7,-28,0x514b44);car(3.8,-73,0x494e4e);car(-3.8,-123,0x6a4938);car(3.6,-16
 for(let i=0;i<70;i++){const x=(Math.random()-.5)*10,z=-Math.random()*240;const d=box(.15+Math.random()*.6,.08+Math.random()*.25,.2+Math.random()*.8,rust,x,.04,z,Math.random()*3);d.castShadow=false}
 
 // Player rig with articulated limbs
-const player=new THREE.Group();scene.add(player);player.position.set(0,0,3);
+const player=new THREE.Group();scene.add(player);player.position.set(0,0,3);runnerKey.target=player;
 const skin=mat(0x9b806b), outfit=mat(0x29343a), jacket=mat(0x465057), pants=mat(0x20272c), boot=mat(0x171b1d), pack=mat(0x5a4030);jacket.map=fabricTex;Object.assign(jacket,fabricPBR);jacket.displacementScale=.012;jacket.normalScale.set(.45,.45);pants.map=fabricTex;Object.assign(pants,fabricPBR);pants.displacementScale=.008;pants.normalScale.set(.35,.35);
 function limb(parent,top,bottom,len,radius,material){const pivot=new THREE.Group();pivot.position.copy(top);parent.add(pivot);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(bottom,radius,len,10),material);mesh.position.y=-len/2;mesh.castShadow=true;pivot.add(mesh);return pivot}
 const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.72,5,10),jacket);torso.position.y=1.62;torso.castShadow=true;player.add(torso);
