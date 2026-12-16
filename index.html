@@ -58,7 +58,12 @@ const mount=document.querySelector('#game');
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x78838a); scene.fog=new THREE.FogExp2(0x778087,.018);
 const camera=new THREE.PerspectiveCamera(67,innerWidth/innerHeight,.1,260); camera.position.set(0,3.55,8.0);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+// Retina/5K Mac-profiel: beperk renderpixels; mobiele instellingen blijven gelijk.
+const isMac = /Macintosh|MacIntel|MacPPC|Mac68K/.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const renderPixelRatio = Math.min(window.devicePixelRatio || 1, isMac ? 1.4 : 1.8);
+renderer.setPixelRatio(renderPixelRatio);
+renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12; mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xb9cbd0,0x211c1a,1.25));
@@ -351,6 +356,6 @@ function update(dt){
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera)}
 animate();
 window.__runGunReady=true;document.querySelector('#status').textContent='A WORLD THAT FORGOT US';
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,isMac?1.1:1.8));renderer.setSize(innerWidth,innerHeight)});
 </script>
 </body></html>
